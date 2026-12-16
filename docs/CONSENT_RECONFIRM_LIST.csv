@@ -1,0 +1,3 @@
+model,id,title,previous_is_published
+GalleryItem,11c717d2-950a-4b4c-a8aa-64342b695c22,Confirmed stage photo,True
+Testimonial,a05a52eb-b534-4a5e-9224-1e20a085bd22,,True

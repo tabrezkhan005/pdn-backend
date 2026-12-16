@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+*.egg
+.venv/
+venv/
+staticfiles/
+media/
+db.sqlite3
+*.mo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.DS_Store
+*.pem
+.idea/
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Logs / coverage
+*.log
+.coverage
+htmlcov/
+.coverage.*
+.pytest_cache/
+.ruff_cache/
+schema.generated.yml

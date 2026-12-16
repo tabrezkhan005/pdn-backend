@@ -1,0 +1,17 @@
+# Railway service config for the Backend API (web).
+# Root directory on Railway: repository root (this repo).
+# Worker and beat use the same Docker image with different start commands —
+# see docs/RAILWAY_CHECKLIST.md (do not scale beat above 1 replica).
+
+[build]
+builder = "dockerfile"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# Migrate before traffic switches to the new release.
+releaseCommand = "python manage.py migrate --noinput"
+startCommand = "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3 --timeout 120"
+healthcheckPath = "/health/"
+healthcheckTimeout = 100
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 10

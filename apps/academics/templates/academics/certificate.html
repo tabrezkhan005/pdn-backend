@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Certificate of Completion</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 50px;
+            color: #333;
+        }
+        .container {
+            border: 10px solid #781c1c;
+            padding: 40px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 50px;
+            margin-bottom: 10px;
+            color: #781c1c;
+        }
+        h2 {
+            font-size: 30px;
+            margin-top: 0;
+            margin-bottom: 40px;
+        }
+        p {
+            font-size: 20px;
+            line-height: 1.5;
+        }
+        .student-name {
+            font-size: 40px;
+            font-weight: bold;
+            margin: 20px 0;
+            border-bottom: 2px solid #333;
+            display: inline-block;
+            padding-bottom: 5px;
+        }
+        .course-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .footer {
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .signature {
+            border-top: 1px solid #333;
+            width: 200px;
+            padding-top: 10px;
+        }
+        .verification {
+            font-size: 12px;
+            margin-top: 30px;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Perin Devi Natyalayam</h1>
+        <h2>Certificate of Completion</h2>
+        
+        <p>This is to certify that</p>
+        <div class="student-name">{{ student_name }}</div>
+        
+        <p>has successfully completed the course</p>
+        <div class="course-title">{{ course_title }}</div>
+        
+        {% if level_name %}
+        <p>Level: {{ level_name }}</p>
+        {% endif %}
+        
+        <div class="footer">
+            <div class="date">
+                <p>Issue Date: {{ issue_date }}</p>
+            </div>
+            <div class="signature">
+                <p>Director</p>
+            </div>
+        </div>
+        
+        <div class="verification">
+            Verify this certificate at: {{ verification_url }}<br>
+            Certificate ID: {{ certificate_id }}
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+-r base.txt
+
+# Testing
+pytest==8.3.4
+pytest-django==4.9.0
+pytest-cov==6.0.0
+factory-boy==3.3.1
+
+# Security / auditing
+pip-audit==2.7.3
+
+# Linting
+ruff==0.8.4
