@@ -30,7 +30,7 @@ class IsStaffUser(permissions.IsAuthenticated):
         )
 
 
-def student_overview_payload(student: StudentProfile, *, include_fees: bool = True):
+def student_overview_payload(student: StudentProfile, *, include_fees: bool = True, request=None):
     attendances = list(
         Attendance.objects.filter(student=student)
         .select_related("session", "session__batch")
@@ -70,7 +70,7 @@ def student_overview_payload(student: StudentProfile, *, include_fees: bool = Tr
     quizzes_passed = sum(1 for q in quiz_attempts if q.passed)
     lessons_done = sum(1 for lp in lessons if lp.status == "COMPLETED")
 
-    student_data = StudentOpsSerializer(student).data
+    student_data = StudentOpsSerializer(student, context={"request": request} if request is not None else {}).data
     # Teachers should not see medical notes unless they are also admin (never here).
     student_data.pop("medical_notes", None)
 
@@ -228,7 +228,7 @@ class TeacherStudentViewSet(viewsets.ReadOnlyModelViewSet):
             getattr(getattr(request.user, "staff_profile", None), "can_record_payments", False)
         )
         return response.Response(
-            student_overview_payload(student, include_fees=include_fees)
+            student_overview_payload(student, include_fees=include_fees, request=request)
         )
 
 

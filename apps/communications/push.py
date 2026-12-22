@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 import firebase_admin
@@ -75,33 +76,39 @@ def _firebase_app():
     global _app
     if _app is not None:
         return _app
-    path = getattr(settings, "FIREBASE_CREDENTIALS_FILE", "")
-    if not path:
+    raw = getattr(settings, "FIREBASE_CREDENTIALS_JSON", "") or ""
+    path = getattr(settings, "FIREBASE_CREDENTIALS_FILE", "") or ""
+    if raw:
+        info = json.loads(raw)
+        cred = credentials.Certificate(info)
+    elif path:
+        cred = credentials.Certificate(path)
+    else:
         return None
-    _app = firebase_admin.initialize_app(credentials.Certificate(path), name="pdn-push")
+    _app = firebase_admin.initialize_app(cred, name="pdn-push")
     return _app
 
 
 def deliver(note: AppNotification) -> int:
     """Send one inbox entry to all of the user's devices. Returns the number delivered."""
-    tokens = list(Device.objects.filter(user=note.user).values_list("token", flat=True))
-    if not tokens:
+    fids = list(Device.objects.filter(user=note.user).values_list("token", flat=True))
+    if not fids:
         return 0
     app = _firebase_app()
     if app is None:
-        logger.info("FCM disabled (no FIREBASE_CREDENTIALS_FILE); would push %r to %d devices", note.title, len(tokens))
+        logger.info("FCM disabled (no FIREBASE_CREDENTIALS_FILE); would push %r to %d devices", note.title, len(fids))
         return 0
     data = {k: str(v) for k, v in {**note.data, "event_key": note.event_key, "id": note.id}.items()}
     result = messaging.send_each_for_multicast(
         messaging.MulticastMessage(
-            tokens=tokens,
+            fids=fids,
             notification=messaging.Notification(title=note.title, body=note.body),
             data=data,
         ),
         app=app,
     )
     stale = [
-        tokens[i]
+        fids[i]
         for i, resp in enumerate(result.responses)
         if not resp.success and isinstance(resp.exception, messaging.UnregisteredError)
     ]

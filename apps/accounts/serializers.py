@@ -1,13 +1,26 @@
+import re
+
 from django.contrib.auth import authenticate
 from rest_framework import serializers
 
 from .models import StudentProfile, User
 
+_PHONE_LOGIN_RE = re.compile(r"^\+?[\d\s\-()]{10,20}$")
+
 
 class ChildStudentSerializer(serializers.ModelSerializer):
+    photo = serializers.SerializerMethodField()
+
     class Meta:
         model = StudentProfile
-        fields = ["id", "full_name", "student_id"]
+        fields = ["id", "full_name", "student_id", "photo"]
+
+    def get_photo(self, obj):
+        if not obj.photo:
+            return None
+        request = self.context.get("request")
+        url = obj.photo.url
+        return request.build_absolute_uri(url) if request else url
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -32,21 +45,12 @@ class UserSerializer(serializers.ModelSerializer):
         if obj.role != User.Role.GUARDIAN or not hasattr(obj, "guardian_profile"):
             return []
         qs = StudentProfile.objects.filter(guardian=obj.guardian_profile).order_by("full_name")
-        return ChildStudentSerializer(qs, many=True).data
+        return ChildStudentSerializer(qs, many=True, context=self.context).data
 
     def get_student_profile(self, obj):
         if obj.role != User.Role.STUDENT or not hasattr(obj, "student_profile"):
             return None
-        return ChildStudentSerializer(obj.student_profile).data
-
-
-class OTPRequestSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=20)
-
-
-class OTPVerifySerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=20)
-    otp = serializers.CharField(max_length=6)
+        return ChildStudentSerializer(obj.student_profile, context=self.context).data
 
 
 class LoginSerializer(serializers.Serializer):
@@ -62,6 +66,8 @@ class LoginSerializer(serializers.Serializer):
         email = (data.get("email") or "").strip()
         if not username and not email:
             raise serializers.ValidationError("Username or email is required.")
+        if username and _PHONE_LOGIN_RE.fullmatch(username):
+            raise serializers.ValidationError("Invalid username or password.")
 
         user_obj = None
         if username:

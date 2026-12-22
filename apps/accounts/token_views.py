@@ -7,10 +7,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .models import User
-from .otp import OTPService
-from .serializers import LoginSerializer, OTPVerifySerializer, UserSerializer
+from .serializers import LoginSerializer, UserSerializer
 from .services import log_audit_event
-from .views import LoginThrottle, normalize_phone
+from .views import LoginThrottle
 
 
 class TokenPairSerializer(serializers.Serializer):
@@ -23,12 +22,13 @@ class RefreshInputSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 
-def token_payload(user: User) -> dict:
+def token_payload(user: User, request=None) -> dict:
     refresh = RefreshToken.for_user(user)
+    context = {"request": request} if request is not None else {}
     return {
         "access": str(refresh.access_token),
         "refresh": str(refresh),
-        "user": UserSerializer(user).data,
+        "user": UserSerializer(user, context=context).data,
     }
 
 
@@ -45,33 +45,7 @@ class MobileLoginView(views.APIView):
         log_audit_event(
             actor=user, action="MOBILE_PASSWORD_LOGIN", ip_address=request.META.get("REMOTE_ADDR")
         )
-        return response.Response(token_payload(user))
-
-
-class MobileOTPVerifyView(views.APIView):
-    permission_classes = [permissions.AllowAny]
-    authentication_classes: list = []
-    throttle_classes = [LoginThrottle]
-
-    @extend_schema(request=OTPVerifySerializer, responses={200: TokenPairSerializer})
-    def post(self, request):
-        serializer = OTPVerifySerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        phone = normalize_phone(serializer.validated_data["phone"])
-        if not OTPService.verify(phone, serializer.validated_data["otp"]):
-            return response.Response(
-                {"detail": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST
-            )
-        user = User.objects.filter(phone=phone, is_active=True).first()
-        if user is None:
-            return response.Response(
-                {"detail": "Phone number verified, but no account exists."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        log_audit_event(
-            actor=user, action="MOBILE_OTP_LOGIN", ip_address=request.META.get("REMOTE_ADDR")
-        )
-        return response.Response(token_payload(user))
+        return response.Response(token_payload(user, request))
 
 
 class MobileTokenRefreshView(TokenRefreshView):

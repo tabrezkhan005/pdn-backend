@@ -1,12 +1,16 @@
-from rest_framework import filters, mixins, response, status, views, viewsets
+from datetime import datetime, timedelta
+
+from django.utils import timezone
+from rest_framework import filters, mixins, parsers, response, status, views, viewsets
 from rest_framework.decorators import action
 
 from apps.academics.models import Batch, Branch, ClassSession, Course, Enrollment, Level
+from apps.academics.services import generate_sessions
 from apps.accounts.models import AuditLog, GuardianProfile, StaffProfile, StudentProfile
 from apps.accounts.permissions import IsAdmin
 from apps.attendance.models import Attendance
 from apps.communications.models import AdmissionEnquiry, DemoBooking
-from apps.content.models import Event, GalleryItem, Page, Testimonial
+from apps.content.models import Event, GalleryItem, Page, Resource, Testimonial
 from apps.fees.models import FeePlan, Invoice, Payment, Receipt, StudentFeeAssignment
 from apps.fees.services_payments import record_offline_payment
 
@@ -30,6 +34,7 @@ from .serializers import (
     PageOpsSerializer,
     PaymentOpsSerializer,
     ReceiptOpsSerializer,
+    ResourceOpsSerializer,
     SessionOpsSerializer,
     StaffOpsSerializer,
     StudentOpsSerializer,
@@ -72,15 +77,58 @@ class BatchOpsViewSet(OpsModelViewSet):
     serializer_class = BatchOpsSerializer
     search_fields = ["name"]
 
+    @action(detail=True, methods=["post"], url_path="generate-sessions")
+    def generate_sessions_action(self, request, pk=None):
+        batch = self.get_object()
+        today = timezone.localdate()
+        raw_from = request.data.get("from_date")
+        raw_to = request.data.get("to_date")
+        try:
+            from_date = datetime.strptime(raw_from, "%Y-%m-%d").date() if raw_from else today
+            to_date = datetime.strptime(raw_to, "%Y-%m-%d").date() if raw_to else today + timedelta(days=28)
+        except ValueError:
+            return response.Response(
+                {"detail": "Use from_date and to_date as YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        created = generate_sessions(batch, from_date, to_date)
+        return response.Response({"created": len(created), "from_date": from_date, "to_date": to_date})
+
 
 class EnrollmentOpsViewSet(OpsModelViewSet):
     queryset = Enrollment.objects.select_related("student", "batch").all()
     serializer_class = EnrollmentOpsSerializer
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        student = self.request.query_params.get("student")
+        batch = self.request.query_params.get("batch")
+        status_q = self.request.query_params.get("status")
+        if student:
+            qs = qs.filter(student_id=student)
+        if batch:
+            qs = qs.filter(batch_id=batch)
+        if status_q:
+            qs = qs.filter(status=status_q)
+        return qs
+
 
 class SessionOpsViewSet(OpsModelViewSet):
     queryset = ClassSession.objects.select_related("batch").all().order_by("-starts_at")
     serializer_class = SessionOpsSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        batch = self.request.query_params.get("batch")
+        date = self.request.query_params.get("date")
+        status_q = self.request.query_params.get("status")
+        if batch:
+            qs = qs.filter(batch_id=batch)
+        if date:
+            qs = qs.filter(starts_at__date=date)
+        if status_q:
+            qs = qs.filter(status=status_q)
+        return qs
 
 
 class GuardianOpsViewSet(OpsModelViewSet):
@@ -127,7 +175,27 @@ class StudentOpsViewSet(OpsModelViewSet):
     @action(detail=True, methods=["get"])
     def overview(self, request, pk=None):
         student = self.get_object()
-        return response.Response(student_overview_payload(student, include_fees=True))
+        return response.Response(student_overview_payload(student, include_fees=True, request=request))
+
+    @action(
+        detail=True,
+        methods=["post"],
+        parser_classes=[parsers.MultiPartParser, parsers.FormParser],
+    )
+    def photo(self, request, pk=None):
+        student = self.get_object()
+        uploaded = request.FILES.get("photo")
+        if uploaded is None:
+            return response.Response(
+                {"photo": "Choose a photo to upload."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        student.photo = uploaded
+        consent = request.data.get("photo_consent")
+        if consent is not None:
+            student.photo_consent = str(consent).lower() in {"1", "true", "yes", "on"}
+        student.save()
+        return response.Response(StudentOpsSerializer(student, context={"request": request}).data)
 
 
 class StaffOpsViewSet(OpsModelViewSet):
@@ -175,7 +243,7 @@ class FeePlanOpsViewSet(OpsModelViewSet):
 
 
 class FeeAssignmentOpsViewSet(OpsModelViewSet):
-    queryset = StudentFeeAssignment.objects.select_related("student", "fee_plan").all()
+    queryset = StudentFeeAssignment.objects.select_related("student", "fee_plan").all().order_by("-created_at")
     serializer_class = FeeAssignmentOpsSerializer
 
 
@@ -220,22 +288,32 @@ class DemoBookingOpsViewSet(OpsModelViewSet):
 class GalleryOpsViewSet(OpsModelViewSet):
     queryset = GalleryItem.objects.all().order_by("display_order", "-created_at")
     serializer_class = GalleryOpsSerializer
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser, parsers.FormParser]
 
 
 class EventOpsViewSet(OpsModelViewSet):
     queryset = Event.objects.all().order_by("-created_at")
     serializer_class = EventOpsSerializer
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser, parsers.FormParser]
 
 
 class TestimonialOpsViewSet(OpsModelViewSet):
     queryset = Testimonial.objects.all().order_by("display_order")
     serializer_class = TestimonialOpsSerializer
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser, parsers.FormParser]
 
 
 class PageOpsViewSet(OpsModelViewSet):
     queryset = Page.objects.all().order_by("title")
     serializer_class = PageOpsSerializer
     search_fields = ["title", "slug"]
+
+
+class ResourceOpsViewSet(OpsModelViewSet):
+    queryset = Resource.objects.select_related("course", "level", "branch").all()
+    serializer_class = ResourceOpsSerializer
+    search_fields = ["title", "description"]
+    parser_classes = [parsers.JSONParser, parsers.MultiPartParser, parsers.FormParser]
 
 
 class AuditLogOpsViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

@@ -11,7 +11,7 @@ from apps.accounts.models import (
 )
 from apps.attendance.models import Attendance
 from apps.communications.models import AdmissionEnquiry, DemoBooking
-from apps.content.models import Event, GalleryItem, Page, Testimonial
+from apps.content.models import Event, GalleryItem, Page, Resource, Testimonial
 from apps.fees.models import FeePlan, Invoice, Payment, Receipt, StudentFeeAssignment
 
 
@@ -65,15 +65,15 @@ class SessionOpsSerializer(serializers.ModelSerializer):
 
 class GuardianOpsSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
-    email = serializers.EmailField(source="user.email", read_only=True)
-    phone = serializers.CharField(source="user.phone", read_only=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     full_name = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
     create_username = serializers.CharField(write_only=True, required=False)
     create_email = serializers.EmailField(write_only=True, required=False)
     create_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    first_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    last_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    first_name = serializers.CharField(required=False, allow_blank=True)
+    last_name = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = GuardianProfile
@@ -100,6 +100,41 @@ class GuardianOpsSerializer(serializers.ModelSerializer):
     def get_full_name(self, obj):
         return obj.user.get_full_name()
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["email"] = instance.user.email
+        data["phone"] = instance.user.phone
+        data["first_name"] = instance.user.first_name
+        data["last_name"] = instance.user.last_name
+        return data
+
+    def update(self, instance, validated_data):
+        user = instance.user
+        email = validated_data.pop("email", None)
+        phone = validated_data.pop("phone", None)
+        first_name = validated_data.pop("first_name", None)
+        last_name = validated_data.pop("last_name", None)
+        validated_data.pop("password", None)
+        validated_data.pop("create_username", None)
+        validated_data.pop("create_email", None)
+        validated_data.pop("create_phone", None)
+        changed = []
+        if email is not None:
+            user.email = email
+            changed.append("email")
+        if phone is not None:
+            user.phone = phone or None
+            changed.append("phone")
+        if first_name is not None:
+            user.first_name = first_name
+            changed.append("first_name")
+        if last_name is not None:
+            user.last_name = last_name
+            changed.append("last_name")
+        if changed:
+            user.save(update_fields=changed)
+        return super().update(instance, validated_data)
+
     def create(self, validated_data):
         password = validated_data.pop("password", "") or "ChangeMe123!"
         username = validated_data.pop("create_username", None)
@@ -123,8 +158,10 @@ class GuardianOpsSerializer(serializers.ModelSerializer):
 
 class StudentOpsSerializer(serializers.ModelSerializer):
     guardian_name = serializers.SerializerMethodField()
+    guardian_phone = serializers.SerializerMethodField()
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
+    photo = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
     create_username = serializers.CharField(write_only=True, required=False)
     create_email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
@@ -140,6 +177,7 @@ class StudentOpsSerializer(serializers.ModelSerializer):
             "date_of_birth",
             "guardian",
             "guardian_name",
+            "guardian_phone",
             "secondary_guardian",
             "branch",
             "branch_name",
@@ -148,6 +186,7 @@ class StudentOpsSerializer(serializers.ModelSerializer):
             "emergency_contact_name",
             "emergency_contact_phone",
             "medical_notes",
+            "photo",
             "photo_consent",
             "user",
             "username",
@@ -158,10 +197,20 @@ class StudentOpsSerializer(serializers.ModelSerializer):
             "create_phone",
             "batch",
         ]
-        read_only_fields = ["student_id", "created_at", "user"]
+        read_only_fields = ["student_id", "created_at", "user", "photo"]
 
     def get_guardian_name(self, obj):
         return obj.guardian.user.get_full_name() if obj.guardian_id else ""
+
+    def get_guardian_phone(self, obj):
+        return obj.guardian.user.phone if obj.guardian_id else None
+
+    def get_photo(self, obj):
+        if not obj.photo:
+            return None
+        request = self.context.get("request")
+        url = obj.photo.url
+        return request.build_absolute_uri(url) if request else url
 
     def create(self, validated_data):
         from django.db import transaction
@@ -203,15 +252,15 @@ class StudentOpsSerializer(serializers.ModelSerializer):
 
 class StaffOpsSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
-    email = serializers.EmailField(source="user.email", read_only=True)
-    phone = serializers.CharField(source="user.phone", read_only=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     full_name = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
     create_username = serializers.CharField(write_only=True, required=False)
     create_email = serializers.EmailField(write_only=True, required=False)
     create_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    first_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
-    last_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    first_name = serializers.CharField(required=False, allow_blank=True)
+    last_name = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = StaffProfile
@@ -237,6 +286,41 @@ class StaffOpsSerializer(serializers.ModelSerializer):
 
     def get_full_name(self, obj):
         return obj.user.get_full_name()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["email"] = instance.user.email
+        data["phone"] = instance.user.phone
+        data["first_name"] = instance.user.first_name
+        data["last_name"] = instance.user.last_name
+        return data
+
+    def update(self, instance, validated_data):
+        user = instance.user
+        email = validated_data.pop("email", None)
+        phone = validated_data.pop("phone", None)
+        first_name = validated_data.pop("first_name", None)
+        last_name = validated_data.pop("last_name", None)
+        validated_data.pop("password", None)
+        validated_data.pop("create_username", None)
+        validated_data.pop("create_email", None)
+        validated_data.pop("create_phone", None)
+        changed = []
+        if email is not None:
+            user.email = email
+            changed.append("email")
+        if phone is not None:
+            user.phone = phone or None
+            changed.append("phone")
+        if first_name is not None:
+            user.first_name = first_name
+            changed.append("first_name")
+        if last_name is not None:
+            user.last_name = last_name
+            changed.append("last_name")
+        if changed:
+            user.save(update_fields=changed)
+        return super().update(instance, validated_data)
 
     def create(self, validated_data):
         password = validated_data.pop("password", "") or "ChangeMe123!"
@@ -351,6 +435,48 @@ class PageOpsSerializer(serializers.ModelSerializer):
     class Meta:
         model = Page
         fields = "__all__"
+
+
+class ResourceOpsSerializer(serializers.ModelSerializer):
+    course_title = serializers.CharField(source="course.title", default=None, read_only=True)
+    level_name = serializers.CharField(source="level.name", default=None, read_only=True)
+    branch_name = serializers.CharField(source="branch.name", default=None, read_only=True)
+    link = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Resource
+        fields = [
+            "id",
+            "title",
+            "description",
+            "kind",
+            "file",
+            "url",
+            "link",
+            "course",
+            "course_title",
+            "level",
+            "level_name",
+            "branch",
+            "branch_name",
+            "is_published",
+            "display_order",
+            "created_at",
+        ]
+        extra_kwargs = {"file": {"required": False, "allow_null": True}}
+
+    def validate(self, attrs):
+        uploaded = attrs.get("file", getattr(self.instance, "file", None))
+        url = attrs.get("url", getattr(self.instance, "url", "") if self.instance else "")
+        if not uploaded and not url:
+            raise serializers.ValidationError("Upload a file or provide a URL.")
+        return attrs
+
+    def get_link(self, obj):
+        if obj.file:
+            request = self.context.get("request")
+            return request.build_absolute_uri(obj.file.url) if request else obj.file.url
+        return obj.url
 
 
 class AuditLogOpsSerializer(serializers.ModelSerializer):

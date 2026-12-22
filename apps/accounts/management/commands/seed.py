@@ -45,7 +45,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo credentials:"))
         self.stdout.write(self.style.SUCCESS("Admin: admin / admin"))
         self.stdout.write(self.style.SUCCESS("Staff (Teacher): staff / staff"))
-        self.stdout.write(self.style.SUCCESS("Guardian: +919000000001 (OTP: 123456 via stub)"))
+        self.stdout.write(self.style.SUCCESS("Guardian: guard0 / password"))
         self.stdout.write(self.style.SUCCESS("Student: student / student"))
 
     def _clear_data(self):
@@ -158,7 +158,7 @@ class Command(BaseCommand):
             if i % 2 == 0:
                 phone = f"+9190000000{i:02d}"
                 gu = User.objects.create_user(username=f"guard{i}", role=User.Role.GUARDIAN, phone=phone)
-                gu.set_password("password") # Normally guardians login via OTP
+                gu.set_password("password")
                 gu.save()
                 guardian = GuardianProfile.objects.create(user=gu)
                 guardians.append(guardian)

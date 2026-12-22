@@ -7,11 +7,14 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import StudentProfile
 from apps.accounts.permissions import IsAdmin
+from apps.accounts.scopes import scope_students
 
 from .models import Branch, Certificate, Course, Faculty
 from .serializers import (
     BranchSerializer,
+    CertificateListItemSerializer,
     CourseSerializer,
     FacultyDetailSerializer,
     FacultySerializer,
@@ -211,6 +214,55 @@ class LegacyCertificateCodeVerificationView(APIView):
             return _noindex_response(_public_certificate_payload(None))
         cert = lookup_certificate(query.validated_data["code"])
         return _noindex_response(_public_certificate_payload(cert))
+
+
+class CertificateListView(APIView):
+    """GET certificates in the caller's scope. Optional ?student_id=."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = CertificateListItemSerializer
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="student_id",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            )
+        ],
+        responses={200: CertificateListItemSerializer(many=True)},
+    )
+    def get(self, request):
+        students = scope_students(StudentProfile.objects.all(), request.user)
+        student_id = request.query_params.get("student_id")
+        if student_id:
+            students = students.filter(id=student_id)
+        certs = (
+            Certificate.objects.filter(student__in=students)
+            .select_related("student", "course", "level")
+            .order_by("-issue_date")
+        )
+        rows = []
+        for cert in certs:
+            pdf_url = None
+            if cert.pdf_file:
+                pdf_url = request.build_absolute_uri(cert.pdf_file.url)
+            rows.append(
+                {
+                    "id": str(cert.id),
+                    "certificate_number": cert.certificate_number,
+                    "student_id": str(cert.student_id),
+                    "student_name": cert.student.full_name,
+                    "course_id": str(cert.course_id),
+                    "course_title": cert.course.title,
+                    "level_name": cert.level.name if cert.level_id else None,
+                    "status": cert.status,
+                    "issue_date": cert.issue_date,
+                    "pdf_url": pdf_url,
+                }
+            )
+        return Response(rows)
 
 
 class IssueCertificateView(APIView):

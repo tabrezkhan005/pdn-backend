@@ -51,6 +51,8 @@ env = environ.Env(
     EMAIL_HOST_PASSWORD=(str, ""),
     DEFAULT_FROM_EMAIL=(str, "noreply@perindevinatyalayam.com"),
     ANYMAIL_WEBHOOK_SECRET=(str, ""),
+    FIREBASE_CREDENTIALS_FILE=(str, ""),
+    FIREBASE_CREDENTIALS_JSON=(str, ""),
     AWS_ACCESS_KEY_ID=(str, ""),
     AWS_SECRET_ACCESS_KEY=(str, ""),
     AWS_STORAGE_BUCKET_NAME=(str, ""),
@@ -236,6 +238,7 @@ REST_FRAMEWORK = {
         "enquiry": "10/hour",
         "contact": "10/hour",
         "demo_booking": "5/hour",
+        "password_reset": "8/hour",
     },
 }
 
@@ -251,6 +254,8 @@ SIMPLE_JWT = {
 
 # Firebase service-account JSON path for FCM push. Empty disables sending (logs only).
 FIREBASE_CREDENTIALS_FILE = env("FIREBASE_CREDENTIALS_FILE", default="")
+# Railway-friendly alternative: the service-account JSON itself, not a file path.
+FIREBASE_CREDENTIALS_JSON = env("FIREBASE_CREDENTIALS_JSON", default="")
 
 # Public certificate verification — student names off by default (admin/env toggle).
 CERTIFICATE_PUBLIC_SHOW_STUDENT_NAME = env("CERTIFICATE_PUBLIC_SHOW_STUDENT_NAME")

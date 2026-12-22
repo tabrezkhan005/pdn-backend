@@ -77,32 +77,17 @@ def test_otp_attempt_limits():
     # But since we mock or intercept, it's easier to just see it fails.
     assert OTPService.verify(phone, "000000") is False
 
-@pytest.mark.django_db
-@override_settings(DEBUG=True)
-def test_otp_endpoints():
-    client = APIClient()
+def test_otp_and_phone_login_endpoints_are_gone():
+    from apps.accounts.urls import urlpatterns
 
-    # Request OTP
-    resp = client.post(reverse("request-otp"), {"phone": "9876543210"})
-    assert resp.status_code == 200
-
-    phone = normalize_phone("9876543210")
-    # Verify with wrong OTP
-    resp = client.post(reverse("verify-otp"), {"phone": phone, "otp": "000000"})
-    assert resp.status_code == 400
-
-@pytest.mark.django_db
-@override_settings(DEBUG=True, OTP_REQUEST_THROTTLE_RATE="5/hour")
-def test_throttling():
-    client = APIClient()
-    # OTP Request Throttle is 5/hour
-    for i in range(5):
-        resp = client.post(reverse("request-otp"), {"phone": f"987654321{i}"})
-        assert resp.status_code == 200
-
-    # 6th attempt should be throttled (429)
-    resp = client.post(reverse("request-otp"), {"phone": "9876543216"})
-    assert resp.status_code == 429
+    names = {pattern.name for pattern in urlpatterns}
+    assert "request-otp" not in names
+    assert "verify-otp" not in names
+    assert "token-otp" not in names
+    routes = {str(pattern.pattern) for pattern in urlpatterns}
+    assert "auth/request-otp/" not in routes
+    assert "auth/verify-otp/" not in routes
+    assert "auth/token/otp/" not in routes
 
 
 @pytest.mark.django_db
@@ -127,3 +112,137 @@ def test_password_login_username():
         reverse("login"), {"username": "portal_admin", "password": "wrong"}
     )
     assert bad.status_code == 400
+
+
+def test_login_serializer_rejects_phone_numbers():
+    from apps.accounts.serializers import LoginSerializer
+
+    for identifier in ("+919876543210", "9876543210", "09876543210"):
+        serializer = LoginSerializer(
+            data={"username": identifier, "password": "secret-pass"}
+        )
+        assert serializer.is_valid() is False
+
+
+@pytest.mark.django_db
+def test_phone_number_cannot_log_in():
+    from apps.accounts.models import User
+
+    User.objects.create_user(
+        username="portal_guardian",
+        email="portal_guardian@example.com",
+        phone="+919876543210",
+        password="secret-pass",
+        role=User.Role.GUARDIAN,
+    )
+    client = APIClient()
+    for identifier in ("+919876543210", "9876543210", "09876543210"):
+        resp = client.post(
+            reverse("login"), {"username": identifier, "password": "secret-pass"}
+        )
+        assert resp.status_code == 400
+        token = client.post(
+            reverse("token-login"), {"username": identifier, "password": "secret-pass"}
+        )
+        assert token.status_code == 400
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_forgot_password_emails_reset_link_and_hides_unknown_users():
+    from django.core import mail
+
+    from apps.accounts.models import User
+    from apps.accounts.password_reset import GENERIC_FORGOT_DETAIL
+
+    User.objects.create_user(
+        username="reset_user",
+        email="reset_user@example.com",
+        password="OldPass99",
+        role=User.Role.GUARDIAN,
+    )
+    client = APIClient()
+    missing = client.post(reverse("password-forgot"), {"username": "nobody"}, format="json")
+    found = client.post(reverse("password-forgot"), {"username": "reset_user"}, format="json")
+    assert missing.status_code == 200
+    assert found.status_code == 200
+    assert missing.data["detail"] == GENERIC_FORGOT_DETAIL
+    assert found.data["detail"] == GENERIC_FORGOT_DETAIL
+    assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["reset_user@example.com"]
+    assert "reset-password" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_student_placeholder_email_resets_via_guardian():
+    from django.core import mail
+
+    from apps.academics.models import Branch
+    from apps.accounts.models import GuardianProfile, StudentProfile, User
+
+    branch = Branch.objects.create(name="Reset Branch", slug="reset", code="RST", address="Lane")
+    guardian_user = User.objects.create_user(
+        username="reset_guard",
+        email="parent@example.com",
+        password="OldPass99",
+        role=User.Role.GUARDIAN,
+    )
+    guardian = GuardianProfile.objects.create(user=guardian_user)
+    student_user = User.objects.create_user(
+        username="reset_student",
+        email="reset_student@pdn.local",
+        password="OldPass99",
+        role=User.Role.STUDENT,
+    )
+    StudentProfile.objects.create(
+        user=student_user,
+        full_name="Reset Student",
+        student_id="PDN-RST-1",
+        branch=branch,
+        guardian=guardian,
+    )
+    client = APIClient()
+    resp = client.post(reverse("password-forgot"), {"username": "reset_student"}, format="json")
+    assert resp.status_code == 200
+    assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["parent@example.com"]
+
+
+@pytest.mark.django_db
+def test_password_reset_confirm_updates_login():
+    from apps.accounts.models import User
+    from apps.accounts.password_reset import reset_links
+
+    user = User.objects.create_user(
+        username="confirm_user",
+        email="confirm_user@example.com",
+        password="OldPass99",
+        role=User.Role.STAFF,
+    )
+    links = reset_links(user)
+    client = APIClient()
+    bad = client.post(
+        reverse("password-reset"),
+        {"uid": links["uid"], "token": "not-a-token", "password": "NewPass99"},
+        format="json",
+    )
+    assert bad.status_code == 400
+    ok = client.post(
+        reverse("password-reset"),
+        {"uid": links["uid"], "token": links["token"], "password": "NewPass99"},
+        format="json",
+    )
+    assert ok.status_code == 200
+    login = client.post(
+        reverse("token-login"),
+        {"username": "confirm_user", "password": "NewPass99"},
+        format="json",
+    )
+    assert login.status_code == 200
+    reused = client.post(
+        reverse("password-reset"),
+        {"uid": links["uid"], "token": links["token"], "password": "Another99"},
+        format="json",
+    )
+    assert reused.status_code == 400

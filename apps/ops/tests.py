@@ -224,3 +224,142 @@ def test_teacher_dashboard_and_student_overview_scoped():
 
     denied = client.get(f"/api/v1/teacher/students/{outsider.id}/overview/")
     assert denied.status_code == 404
+
+
+@pytest.mark.django_db
+def test_admin_student_photo_resource_and_certificates():
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    from apps.academics.models import Course
+    from apps.accounts.models import StudentProfile
+    from apps.content.models import Resource
+
+    admin = User.objects.create_user(
+        username="photo_admin",
+        email="photo_admin@example.com",
+        password="pass",
+        role=User.Role.ADMIN,
+    )
+    g_user = User.objects.create_user(
+        username="photo_guard",
+        email="photo_guard@example.com",
+        password="pass",
+        role=User.Role.GUARDIAN,
+        phone="+919900001111",
+    )
+    guardian = GuardianProfile.objects.create(user=g_user)
+    branch = Branch.objects.create(
+        name="Photo Studio",
+        slug="photo-studio",
+        code="PHT",
+        address="1 Camera Lane",
+        phone="+919900002222",
+    )
+    student = StudentProfile.objects.create(
+        full_name="Photo Student",
+        student_id="PDN-PHT-1",
+        branch=branch,
+        guardian=guardian,
+        status="ACTIVE",
+    )
+    course = Course.objects.create(
+        title="Photo Course",
+        slug="photo-course",
+        description="Course for certificate list",
+        duration="1 year",
+    )
+
+    buf = BytesIO()
+    Image.new("RGB", (32, 32), color=(120, 40, 40)).save(buf, format="JPEG")
+    upload = SimpleUploadedFile("student.jpg", buf.getvalue(), content_type="image/jpeg")
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    photo = client.post(
+        f"/api/v1/ops/students/{student.id}/photo/",
+        {"photo": upload, "photo_consent": "true"},
+        format="multipart",
+    )
+    assert photo.status_code == 200, photo.data
+    assert photo.data["photo"]
+    assert photo.data["guardian_phone"] == "+919900001111"
+    student.refresh_from_db()
+    assert student.photo
+    assert student.photo_consent is True
+
+    resource = client.post(
+        "/api/v1/ops/resources/",
+        {
+            "title": "Alarippu notes",
+            "kind": "LINK",
+            "url": "https://example.com/alarippu",
+            "is_published": True,
+        },
+        format="json",
+    )
+    assert resource.status_code == 201, resource.data
+    assert Resource.objects.filter(title="Alarippu notes").exists()
+
+    listed = client.get("/api/v1/ops/resources/")
+    assert listed.status_code == 200
+
+    certs = client.get("/api/v1/academics/certificates/")
+    assert certs.status_code == 200
+    issued = client.post(
+        "/api/v1/academics/certificates/issue/",
+        {"student_id": str(student.id), "course_id": str(course.id)},
+        format="json",
+    )
+    assert issued.status_code in (201, 400)
+    if issued.status_code == 201:
+        again = client.get("/api/v1/academics/certificates/", {"student_id": str(student.id)})
+        assert again.status_code == 200
+        assert any(row["certificate_number"] == issued.data["certificate_number"] for row in again.data)
+
+
+@pytest.mark.django_db
+def test_batch_generate_sessions_and_cancel_pending_leave(setup_data):
+    from datetime import date, timedelta
+
+    from apps.attendance.models import LeaveRequest
+
+    admin = User.objects.create_user(
+        username="session_admin",
+        email="session_admin@example.com",
+        password="pass",
+        role=User.Role.ADMIN,
+    )
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    batch = setup_data["batch"]
+    start = date.today()
+    resp = client.post(
+        f"/api/v1/ops/batches/{batch.id}/generate-sessions/",
+        {"from_date": start.isoformat(), "to_date": (start + timedelta(days=7)).isoformat()},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.data
+    assert resp.data["created"] >= 0
+
+    from apps.academics.models import ClassSession
+
+    session = ClassSession.objects.filter(batch=batch).order_by("starts_at").first()
+    if session is not None:
+        roster = client.get(f"/api/v1/attendance/sessions/{session.id}/roster/")
+        assert roster.status_code == 200, roster.data
+        if roster.data:
+            assert "photo" in roster.data[0]
+
+    leave = LeaveRequest.objects.create(
+        student=setup_data["student"],
+        from_date=start,
+        to_date=start,
+        reason="Family function",
+        requested_by=admin,
+    )
+    cancelled = client.delete(f"/api/v1/attendance/leaves/{leave.id}/")
+    assert cancelled.status_code == 204
+    assert not LeaveRequest.objects.filter(id=leave.id).exists()

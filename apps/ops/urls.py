@@ -22,6 +22,7 @@ from .views import (
     PageOpsViewSet,
     PaymentOpsViewSet,
     ReceiptOpsViewSet,
+    ResourceOpsViewSet,
     SessionOpsViewSet,
     StaffOpsViewSet,
     StudentOpsViewSet,
@@ -49,6 +50,7 @@ router.register(r"gallery", GalleryOpsViewSet, basename="ops-gallery")
 router.register(r"events", EventOpsViewSet, basename="ops-events")
 router.register(r"testimonials", TestimonialOpsViewSet, basename="ops-testimonials")
 router.register(r"pages", PageOpsViewSet, basename="ops-pages")
+router.register(r"resources", ResourceOpsViewSet, basename="ops-resources")
 router.register(r"audit-logs", AuditLogOpsViewSet, basename="ops-audit-logs")
 router.register(r"attendance", AttendanceOpsViewSet, basename="ops-attendance")
 

@@ -51,6 +51,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Branch'
           description: ''
+  /api/v1/academics/certificates/:
+    get:
+      operationId: academics_certificates_list
+      description: GET certificates in the caller's scope. Optional ?student_id=.
+      parameters:
+      - in: query
+        name: student_id
+        schema:
+          type: string
+      tags:
+      - academics
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateListItem'
+          description: ''
   /api/v1/academics/certificates/{certificate_id}/verify/:
     get:
       operationId: academics_certificates_verify_retrieve
@@ -651,26 +674,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
           description: ''
-  /api/v1/auth/request-otp/:
+  /api/v1/auth/password/forgot/:
     post:
-      operationId: auth_request_otp_create
+      operationId: auth_password_forgot_create
       tags:
       - auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OTPRequest'
+              $ref: '#/components/schemas/ForgotPassword'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/OTPRequest'
+              $ref: '#/components/schemas/ForgotPassword'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/OTPRequest'
+              $ref: '#/components/schemas/ForgotPassword'
         required: true
       security:
-      - cookieAuth: []
-      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/v1/auth/password/reset/:
+    post:
+      operationId: auth_password_reset_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetPassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetPassword'
+        required: true
+      security:
       - {}
       responses:
         '200':
@@ -727,32 +774,6 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/auth/token/otp/:
-    post:
-      operationId: auth_token_otp_create
-      tags:
-      - auth
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-        required: true
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TokenPair'
-          description: ''
   /api/v1/auth/token/refresh/:
     post:
       operationId: auth_token_refresh_create
@@ -779,34 +800,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenRefresh'
-          description: ''
-  /api/v1/auth/verify-otp/:
-    post:
-      operationId: auth_verify_otp_create
-      tags:
-      - auth
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/OTPVerify'
-        required: true
-      security:
-      - cookieAuth: []
-      - jwtAuth: []
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/User'
           description: ''
   /api/v1/communications/broadcasts/:
     get:
@@ -2818,6 +2811,41 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/ops/batches/{id}/generate-sessions/:
+    post:
+      operationId: ops_batches_generate_sessions_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this batch.
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchOps'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BatchOps'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BatchOps'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchOps'
+          description: ''
   /api/v1/ops/branches/:
     get:
       operationId: ops_branches_list
@@ -3712,10 +3740,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EventOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/EventOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/EventOps'
         required: true
@@ -3769,10 +3797,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EventOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/EventOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/EventOps'
         required: true
@@ -3803,10 +3831,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PatchedEventOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedEventOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedEventOps'
       security:
@@ -4216,10 +4244,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GalleryOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/GalleryOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/GalleryOps'
         required: true
@@ -4273,10 +4301,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GalleryOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/GalleryOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/GalleryOps'
         required: true
@@ -4307,10 +4335,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PatchedGalleryOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedGalleryOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedGalleryOps'
       security:
@@ -5052,6 +5080,174 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReceiptOps'
           description: ''
+  /api/v1/ops/resources/:
+    get:
+      operationId: ops_resources_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResourceOpsList'
+          description: ''
+    post:
+      operationId: ops_resources_create
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOps'
+          description: ''
+  /api/v1/ops/resources/{id}/:
+    get:
+      operationId: ops_resources_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this resource.
+        required: true
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOps'
+          description: ''
+    put:
+      operationId: ops_resources_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this resource.
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResourceOps'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOps'
+          description: ''
+    patch:
+      operationId: ops_resources_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this resource.
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceOps'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceOps'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedResourceOps'
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOps'
+          description: ''
+    delete:
+      operationId: ops_resources_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this resource.
+        required: true
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/ops/sessions/:
     get:
       operationId: ops_sessions_list
@@ -5577,6 +5773,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudentOps'
           description: ''
+  /api/v1/ops/students/{id}/photo/:
+    post:
+      operationId: ops_students_photo_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this student profile.
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StudentOps'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StudentOps'
+        required: true
+      security:
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentOps'
+          description: ''
   /api/v1/ops/students/{id}/set-password/:
     post:
       operationId: ops_students_set_password_create
@@ -5655,10 +5883,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
         required: true
@@ -5712,10 +5940,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/TestimonialOps'
         required: true
@@ -5746,10 +5974,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PatchedTestimonialOps'
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedTestimonialOps'
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedTestimonialOps'
       security:
@@ -6349,8 +6577,9 @@ components:
           format: time
         capacity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         mode:
           $ref: '#/components/schemas/ModeEnum'
         default_meeting_url:
@@ -6425,8 +6654,9 @@ components:
           maxLength: 200
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         faculty:
           type: array
           items:
@@ -6490,8 +6720,9 @@ components:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - address
       - created_at
@@ -6575,6 +6806,47 @@ components:
         * `UTILITY` - Utility
         * `AUTHENTICATION` - Authentication
         * `MARKETING` - Marketing
+    CertificateListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        certificate_number:
+          type: string
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+        course_id:
+          type: string
+          format: uuid
+        course_title:
+          type: string
+        level_name:
+          type: string
+          nullable: true
+        status:
+          type: string
+        issue_date:
+          type: string
+          format: date
+        pdf_url:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - certificate_number
+      - course_id
+      - course_title
+      - id
+      - issue_date
+      - level_name
+      - pdf_url
+      - status
+      - student_id
+      - student_name
     ChannelEnum:
       enum:
       - WHATSAPP
@@ -6639,14 +6911,16 @@ components:
           maxLength: 100
         age_group_min:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Minimum age in years (inclusive), if applicable.
         age_group_max:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Maximum age in years (inclusive), if applicable.
         fee_overview:
@@ -6664,8 +6938,9 @@ components:
           nullable: true
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         levels:
           type: array
           items:
@@ -6746,8 +7021,9 @@ components:
           maxLength: 100
         monthly_fee:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: 'DEPRECATED for public site: prefer fee_overview. Legacy paise
             amount; not linked to FeePlan/billing. Remove after FE migrates.'
@@ -6757,14 +7033,16 @@ components:
             from FeePlan — admin keeps them in sync; never drives billing.
         age_group_min:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Minimum age in years (inclusive), if applicable.
         age_group_max:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Maximum age in years (inclusive), if applicable.
         image:
@@ -6775,8 +7053,9 @@ components:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - created_at
       - description
@@ -7193,8 +7472,9 @@ components:
           nullable: true
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         branches:
           type: array
           items:
@@ -7230,8 +7510,9 @@ components:
           nullable: true
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         branches:
           type: array
           items:
@@ -7339,26 +7620,30 @@ components:
           maxLength: 255
         amount_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Amount in paise
         frequency:
           $ref: '#/components/schemas/FrequencyEnum'
         due_day_of_period:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Day of the month (e.g. 1st)
         grace_days:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         late_fee_type:
           $ref: '#/components/schemas/LateFeeTypeEnum'
         late_fee_value:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Paise for FLAT, basis points (100 = 1%) for PERCENT
         is_active:
           type: boolean
@@ -7384,6 +7669,13 @@ components:
       - id
       - name
       - updated_at
+    ForgotPassword:
+      type: object
+      properties:
+        username:
+          type: string
+      required:
+      - username
     FrequencyEnum:
       enum:
       - MONTHLY
@@ -7412,8 +7704,9 @@ components:
           maxLength: 255
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - id
       - name
@@ -7448,8 +7741,9 @@ components:
           type: string
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         category:
           allOf:
           - $ref: '#/components/schemas/GalleryCategoryNested'
@@ -7521,8 +7815,9 @@ components:
           description: Cannot be True unless consent/alt_text rules pass.
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         consent_confirmed_by:
           type: string
           format: uuid
@@ -7554,10 +7849,9 @@ components:
         email:
           type: string
           format: email
-          readOnly: true
         phone:
           type: string
-          readOnly: true
+          nullable: true
         full_name:
           type: string
           readOnly: true
@@ -7590,16 +7884,12 @@ components:
           writeOnly: true
         first_name:
           type: string
-          writeOnly: true
         last_name:
           type: string
-          writeOnly: true
       required:
       - created_at
-      - email
       - full_name
       - id
-      - phone
       - username
     Invoice:
       type: object
@@ -7646,32 +7936,39 @@ components:
           $ref: '#/components/schemas/Status06aEnum'
         subtotal_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         discount_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tax_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         late_fee_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         total_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         paid_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         balance_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         student:
           type: string
           format: uuid
@@ -7739,32 +8036,39 @@ components:
           $ref: '#/components/schemas/Status06aEnum'
         subtotal_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         discount_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tax_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         late_fee_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         total_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         paid_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         balance_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         student:
           type: string
           format: uuid
@@ -7957,8 +8261,9 @@ components:
           maxLength: 200
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         is_published:
           type: boolean
         course:
@@ -8052,8 +8357,9 @@ components:
           maxLength: 255
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         short_description:
           type: string
           maxLength: 500
@@ -8178,26 +8484,6 @@ components:
           type: boolean
         email_marketing:
           type: boolean
-    OTPRequest:
-      type: object
-      properties:
-        phone:
-          type: string
-          maxLength: 20
-      required:
-      - phone
-    OTPVerify:
-      type: object
-      properties:
-        phone:
-          type: string
-          maxLength: 20
-        otp:
-          type: string
-          maxLength: 6
-      required:
-      - otp
-      - phone
     Page:
       type: object
       properties:
@@ -9080,6 +9366,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Resource'
+    PaginatedResourceOpsList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceOps'
     PaginatedSessionList:
       type: object
       required:
@@ -9261,8 +9570,9 @@ components:
           format: time
         capacity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         mode:
           $ref: '#/components/schemas/ModeEnum'
         default_meeting_url:
@@ -9342,8 +9652,9 @@ components:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
     PatchedBroadcast:
       type: object
       properties:
@@ -9421,8 +9732,9 @@ components:
           maxLength: 100
         monthly_fee:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: 'DEPRECATED for public site: prefer fee_overview. Legacy paise
             amount; not linked to FeePlan/billing. Remove after FE migrates.'
@@ -9432,14 +9744,16 @@ components:
             from FeePlan — admin keeps them in sync; never drives billing.
         age_group_min:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Minimum age in years (inclusive), if applicable.
         age_group_max:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           nullable: true
           description: Maximum age in years (inclusive), if applicable.
         image:
@@ -9450,8 +9764,9 @@ components:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
     PatchedDemoBookingOps:
       type: object
       properties:
@@ -9738,26 +10053,30 @@ components:
           maxLength: 255
         amount_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Amount in paise
         frequency:
           $ref: '#/components/schemas/FrequencyEnum'
         due_day_of_period:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Day of the month (e.g. 1st)
         grace_days:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         late_fee_type:
           $ref: '#/components/schemas/LateFeeTypeEnum'
         late_fee_value:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Paise for FLAT, basis points (100 = 1%) for PERCENT
         is_active:
           type: boolean
@@ -9825,8 +10144,9 @@ components:
           description: Cannot be True unless consent/alt_text rules pass.
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         consent_confirmed_by:
           type: string
           format: uuid
@@ -9852,10 +10172,9 @@ components:
         email:
           type: string
           format: email
-          readOnly: true
         phone:
           type: string
-          readOnly: true
+          nullable: true
         full_name:
           type: string
           readOnly: true
@@ -9888,10 +10207,8 @@ components:
           writeOnly: true
         first_name:
           type: string
-          writeOnly: true
         last_name:
           type: string
-          writeOnly: true
     PatchedInvoiceOps:
       type: object
       properties:
@@ -9943,32 +10260,39 @@ components:
           $ref: '#/components/schemas/Status06aEnum'
         subtotal_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         discount_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tax_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         late_fee_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         total_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         paid_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         balance_paise:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         student:
           type: string
           format: uuid
@@ -10056,8 +10380,9 @@ components:
           maxLength: 200
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         is_published:
           type: boolean
         course:
@@ -10125,8 +10450,9 @@ components:
           maxLength: 255
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         short_description:
           type: string
           maxLength: 500
@@ -10204,8 +10530,9 @@ components:
           maxLength: 255
         pass_score:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Percent to pass
         is_published:
           type: boolean
@@ -10241,15 +10568,77 @@ components:
           description: List of option strings, e.g. ["A","B","C","D"]
         correct_index:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         quiz:
           type: string
           format: uuid
+    PatchedResourceOps:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        file:
+          type: string
+          format: uri
+          nullable: true
+        url:
+          type: string
+          format: uri
+          description: External link, used when no file is uploaded
+          maxLength: 200
+        link:
+          type: string
+          readOnly: true
+        course:
+          type: string
+          format: uuid
+          nullable: true
+          description: Leave empty to share with every course
+        course_title:
+          type: string
+          readOnly: true
+        level:
+          type: string
+          format: uuid
+          nullable: true
+        level_name:
+          type: string
+          readOnly: true
+        branch:
+          type: string
+          format: uuid
+          nullable: true
+          description: Leave empty to share with every branch
+        branch_name:
+          type: string
+          readOnly: true
+        is_published:
+          type: boolean
+        display_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedSessionOps:
       type: object
       properties:
@@ -10305,10 +10694,9 @@ components:
         email:
           type: string
           format: email
-          readOnly: true
         phone:
           type: string
-          readOnly: true
+          nullable: true
         full_name:
           type: string
           readOnly: true
@@ -10342,10 +10730,8 @@ components:
           writeOnly: true
         first_name:
           type: string
-          writeOnly: true
         last_name:
           type: string
-          writeOnly: true
     PatchedStudentOps:
       type: object
       properties:
@@ -10367,6 +10753,9 @@ components:
           type: string
           format: uuid
         guardian_name:
+          type: string
+          readOnly: true
+        guardian_phone:
           type: string
           readOnly: true
         secondary_guardian:
@@ -10393,6 +10782,9 @@ components:
         medical_notes:
           type: string
           description: Staff-visible only.
+        photo:
+          type: string
+          readOnly: true
         photo_consent:
           type: boolean
         user:
@@ -10485,15 +10877,17 @@ components:
           nullable: true
         rating:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Rating out of 5
         is_published:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         consent_confirmed_by:
           type: string
           format: uuid
@@ -10515,8 +10909,9 @@ components:
           readOnly: true
         amount_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         currency:
           type: string
           maxLength: 3
@@ -10546,8 +10941,9 @@ components:
           nullable: true
         refunded_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         reference_note:
           type: string
         is_amount_mismatch:
@@ -10587,8 +10983,9 @@ components:
           readOnly: true
         amount_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         currency:
           type: string
           maxLength: 3
@@ -10618,8 +11015,9 @@ components:
           nullable: true
         refunded_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         reference_note:
           type: string
         is_amount_mismatch:
@@ -10738,8 +11136,9 @@ components:
           maxLength: 255
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         short_description:
           type: string
           maxLength: 500
@@ -10771,8 +11170,9 @@ components:
           maxLength: 255
         pass_score:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Percent to pass
         is_published:
           type: boolean
@@ -10869,12 +11269,14 @@ components:
           description: List of option strings, e.g. ["A","B","C","D"]
         correct_index:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         quiz:
           type: string
           format: uuid
@@ -10912,8 +11314,9 @@ components:
           maxLength: 255
         amount_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         pdf_file:
           type: string
           format: uri
@@ -10940,6 +11343,20 @@ components:
           type: string
       required:
       - refresh
+    ResetPassword:
+      type: object
+      properties:
+        uid:
+          type: string
+        token:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - token
+      - uid
     Resource:
       type: object
       properties:
@@ -10966,6 +11383,74 @@ components:
         branch_name:
           type: string
           readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch_name
+      - course_title
+      - created_at
+      - id
+      - level_name
+      - link
+      - title
+    ResourceOps:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        file:
+          type: string
+          format: uri
+          nullable: true
+        url:
+          type: string
+          format: uri
+          description: External link, used when no file is uploaded
+          maxLength: 200
+        link:
+          type: string
+          readOnly: true
+        course:
+          type: string
+          format: uuid
+          nullable: true
+          description: Leave empty to share with every course
+        course_title:
+          type: string
+          readOnly: true
+        level:
+          type: string
+          format: uuid
+          nullable: true
+        level_name:
+          type: string
+          readOnly: true
+        branch:
+          type: string
+          format: uuid
+          nullable: true
+          description: Leave empty to share with every branch
+        branch_name:
+          type: string
+          readOnly: true
+        is_published:
+          type: boolean
+        display_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         created_at:
           type: string
           format: date-time
@@ -11105,10 +11590,9 @@ components:
         email:
           type: string
           format: email
-          readOnly: true
         phone:
           type: string
-          readOnly: true
+          nullable: true
         full_name:
           type: string
           readOnly: true
@@ -11142,16 +11626,12 @@ components:
           writeOnly: true
         first_name:
           type: string
-          writeOnly: true
         last_name:
           type: string
-          writeOnly: true
       required:
       - created_at
-      - email
       - full_name
       - id
-      - phone
       - username
     Status06aEnum:
       enum:
@@ -11220,6 +11700,9 @@ components:
         guardian_name:
           type: string
           readOnly: true
+        guardian_phone:
+          type: string
+          readOnly: true
         secondary_guardian:
           type: string
           format: uuid
@@ -11244,6 +11727,9 @@ components:
         medical_notes:
           type: string
           description: Staff-visible only.
+        photo:
+          type: string
+          readOnly: true
         photo_consent:
           type: boolean
         user:
@@ -11282,7 +11768,9 @@ components:
       - full_name
       - guardian
       - guardian_name
+      - guardian_phone
       - id
+      - photo
       - student_id
       - user
       - username
@@ -11325,13 +11813,15 @@ components:
           nullable: true
         rating:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Rating out of 5
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - id
       - text
@@ -11396,15 +11886,17 @@ components:
           nullable: true
         rating:
           type: integer
-          maximum: 32767
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
           description: Rating out of 5
         is_published:
           type: boolean
         display_order:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         consent_confirmed_by:
           type: string
           format: uuid

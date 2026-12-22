@@ -8,6 +8,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models, transaction
 
 from apps.academics.models import Branch
+from common.media import sanitize_new_image_on_instance
 from common.models import SoftDeleteModel, TimeStampedModel
 
 
@@ -81,6 +82,10 @@ class StudentProfile(TimeStampedModel, SoftDeleteModel):
 
     def __str__(self):
         return f"{self.full_name} ({self.student_id})"
+
+    def save(self, *args, **kwargs):
+        sanitize_new_image_on_instance(self, "photo")
+        super().save(*args, **kwargs)
 
 
 class StaffProfile(TimeStampedModel):

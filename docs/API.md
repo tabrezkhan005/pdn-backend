@@ -16,16 +16,17 @@ Set website `BACKEND_URL` to the API origin. Set the Flutter release build with 
 - **Method**: Session/Cookie based with CSRF tokens.
 - **Endpoints**:
   - `GET /csrf/`: Fetches the CSRF token. Required before `POST` actions if not already set.
-  - `POST /request-otp/`: Requests a 6-digit OTP for a given E.164 formatted phone number.
-  - `POST /verify-otp/`: Submits phone and OTP to establish an authenticated session.
+  - `POST /login/`: Username and password login. Phone number and OTP login are not supported.
+  - `POST /password/forgot/`: Accepts `{username}` (email also works). Always returns the same success message. If the account has a real email, a reset link is mailed. Placeholder addresses (`@pdn.local`, `@demo.pdn.test`) are skipped; a student's reset then goes to the guardian email when that address is real.
+  - `POST /password/reset/`: Accepts `{uid, token, password}` from the email link and sets the new password.
   - `GET /me/`: Returns current logged-in user profile and role.
   - `POST /logout/`: Destroys the session.
 
 ## Authentication — mobile app
 - **Method**: JWT bearer tokens. Access tokens last 30 minutes; refresh tokens last 30 days, rotate, and blacklist the previous refresh token.
 - **Endpoints**:
-  - `POST /api/v1/auth/token/`: Username/password login. Returns `{access, refresh, user}`.
-  - `POST /api/v1/auth/token/otp/`: Phone OTP login. Same token payload.
+  - `POST /api/v1/auth/token/`: Username/password login. Returns `{access, refresh, user}`. Phone number and OTP login are not supported.
+  - `POST /api/v1/auth/password/forgot/` and `POST /api/v1/auth/password/reset/`: same email reset flow as the website.
   - `POST /api/v1/auth/token/refresh/`: Exchange a refresh token for a new pair.
   - `POST /api/v1/auth/token/logout/`: Blacklist the refresh token.
   - `GET /api/v1/auth/me/`: Current user; send the access token.
@@ -38,8 +39,12 @@ Do not mix cookie CSRF flows with bearer tokens on the same client.
 - `GET /api/v1/mobile/sessions/today/`
 - `GET /api/v1/mobile/branches/summary/` (admin)
 - `GET /api/v1/content/resources/`
-- `POST/DELETE /api/v1/communications/devices/` — register or remove an FCM token
+- `POST/DELETE /api/v1/communications/devices/` — register or remove an FCM Firebase Installation ID (stored in `token`)
 - `GET /api/v1/communications/notifications/` — in-app inbox
+- `GET /api/v1/academics/certificates/` — certificates in the caller's scope
+- `POST /api/v1/ops/students/{id}/photo/` — admin student photo upload
+- `GET/POST /api/v1/ops/resources/` — study material
+- `POST /api/v1/ops/batches/{id}/generate-sessions/` — generate class sessions
 
 ## Attendance & Sessions
 - **Base Path**: `/api/v1/attendance/`
@@ -92,4 +97,4 @@ Gallery/event/testimonial responses expose only listed public fields. Image URLs
 Consent metadata (`consent_ip_hash`, versions, timestamps) is set server-side. Raw IP is never stored (HMAC with `IP_HASH_KEY`).
 
 ## Scoping & Error Handling
-All API endpoints rely on robust queryset scoping. Accessing an ID that exists but belongs to a different tenant will safely return `404 Not Found` to prevent enumeration attacks. Missing or expired OTPs return `400 Bad Request` with descriptive `detail` keys.
+All API endpoints rely on robust queryset scoping. Accessing an ID that exists but belongs to a different tenant will safely return `404 Not Found` to prevent enumeration attacks. Login is username and password only.

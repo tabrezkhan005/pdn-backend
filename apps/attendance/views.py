@@ -5,7 +5,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, response, serializers, status, views, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.academics.models import ClassSession, Enrollment
 from apps.accounts.models import StudentProfile
@@ -48,10 +48,14 @@ class SessionViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         from apps.accounts.scopes import scope_sessions
-        return scope_sessions(
+        qs = scope_sessions(
             ClassSession.objects.select_related("batch").all(),
             self.request.user,
         )
+        date = self.request.query_params.get("date")
+        if date:
+            qs = qs.filter(starts_at__date=date)
+        return qs.order_by("starts_at")
 
     @action(detail=True, methods=['get'])
     def roster(self, request, pk=None):
@@ -70,9 +74,13 @@ class SessionViewSet(viewsets.ReadOnlyModelViewSet):
         for en in enrollments:
             student = en.student
             att = attendance_map.get(student.id)
+            photo = None
+            if student.photo:
+                photo = request.build_absolute_uri(student.photo.url)
             roster_data.append({
                 "student_id": student.id,
                 "student_name": student.full_name,
+                "photo": photo,
                 "status": att.status if att else None,
                 "note": att.note if att else "",
             })
@@ -250,6 +258,14 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         approve_leave(leave, user)
         push_leave_decision(leave, approved=True)
         return response.Response({"detail": "Leave request approved."})
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if instance.status != LeaveRequest.Status.PENDING:
+            raise ValidationError("Only a pending leave request can be cancelled.")
+        if getattr(user, "role", None) not in ("ADMIN", "STAFF") and instance.requested_by_id != user.id:
+            raise PermissionDenied("You cannot cancel this leave request.")
+        instance.delete()
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminOrStaff])
     def reject(self, request, pk=None):

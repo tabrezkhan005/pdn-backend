@@ -16,6 +16,8 @@ db.sqlite3
 .env
 .env.*
 !.env.example
+firebase-service-account.json
+*-firebase-adminsdk-*.json
 
 # IDE / OS
 .DS_Store

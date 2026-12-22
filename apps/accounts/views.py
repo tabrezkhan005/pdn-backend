@@ -6,25 +6,15 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, response, serializers, status, views
 from rest_framework.throttling import AnonRateThrottle
 
-from .models import User
-from .otp import OTPService
+from .password_reset import (
+    GENERIC_FORGOT_DETAIL,
+    confirm_password_reset,
+    request_password_reset,
+)
 from .serializers import (
     LoginSerializer,
-    OTPRequestSerializer,
-    OTPVerifySerializer,
     UserSerializer,
 )
-
-
-class OTPRequestThrottle(AnonRateThrottle):
-    """Override via settings.OTP_REQUEST_THROTTLE_RATE (staging relaxes for demos)."""
-
-    scope = "otp_request"
-
-    def get_rate(self):
-        from django.conf import settings
-
-        return getattr(settings, "OTP_REQUEST_THROTTLE_RATE", None) or "5/hour"
 
 
 class LoginThrottle(AnonRateThrottle):
@@ -52,62 +42,6 @@ def normalize_phone(phone: str) -> str:
     return phone
 
 
-class RequestOTPView(views.APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [OTPRequestThrottle]
-    serializer_class = OTPRequestSerializer
-
-    @extend_schema(request=OTPRequestSerializer, responses={200: DetailSerializer})
-    def post(self, request):
-        serializer = OTPRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        phone = normalize_phone(serializer.validated_data["phone"])
-
-        # We process it whether the user exists or not, so we never reveal if a phone exists
-        OTPService.generate_and_send(phone)
-
-        return response.Response({"detail": "OTP sent successfully."})
-
-
-class VerifyOTPView(views.APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [LoginThrottle]
-    serializer_class = OTPVerifySerializer
-
-    @extend_schema(request=OTPVerifySerializer, responses={200: UserSerializer})
-    def post(self, request):
-        serializer = OTPVerifySerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        phone = normalize_phone(serializer.validated_data["phone"])
-        otp = serializer.validated_data["otp"]
-
-        if not OTPService.verify(phone, otp):
-            return response.Response(
-                {"detail": "Invalid or expired OTP."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Log the user in if they exist
-        try:
-            user = User.objects.get(phone=phone)
-            login(request, user)
-
-            from .services import log_audit_event
-
-            log_audit_event(
-                actor=user, action="OTP_LOGIN", ip_address=request.META.get("REMOTE_ADDR")
-            )
-
-            return response.Response(UserSerializer(user).data)
-        except User.DoesNotExist:
-            return response.Response(
-                {"detail": "Phone number verified, but no account exists."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-
 class LoginView(views.APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [LoginThrottle]
@@ -128,7 +62,7 @@ class LoginView(views.APIView):
             actor=user, action="PASSWORD_LOGIN", ip_address=request.META.get("REMOTE_ADDR")
         )
 
-        return response.Response(UserSerializer(user).data)
+        return response.Response(UserSerializer(user, context={"request": request}).data)
 
 
 class LogoutView(views.APIView):
@@ -147,7 +81,61 @@ class MeView(views.APIView):
 
     @extend_schema(responses={200: UserSerializer})
     def get(self, request):
-        return response.Response(UserSerializer(request.user).data)
+        return response.Response(UserSerializer(request.user, context={"request": request}).data)
+
+
+class PasswordResetThrottle(AnonRateThrottle):
+    scope = "password_reset"
+
+    def get_rate(self):
+        from django.conf import settings
+
+        return getattr(settings, "PASSWORD_RESET_THROTTLE_RATE", None) or "8/hour"
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    username = serializers.CharField()
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+
+
+class ForgotPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes: list = []
+    throttle_classes = [PasswordResetThrottle]
+    serializer_class = ForgotPasswordSerializer
+
+    @extend_schema(request=ForgotPasswordSerializer, responses={200: DetailSerializer})
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_password_reset(serializer.validated_data["username"])
+        return response.Response({"detail": GENERIC_FORGOT_DETAIL})
+
+
+class ResetPasswordView(views.APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes: list = []
+    throttle_classes = [PasswordResetThrottle]
+    serializer_class = ResetPasswordSerializer
+
+    @extend_schema(request=ResetPasswordSerializer, responses={200: DetailSerializer})
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            confirm_password_reset(
+                serializer.validated_data["uid"],
+                serializer.validated_data["token"],
+                serializer.validated_data["password"],
+            )
+        except ValueError as exc:
+            raise serializers.ValidationError({"detail": str(exc)}) from exc
+        return response.Response({"detail": "Password updated. You can sign in now."})
 
 
 class CSRFView(views.APIView):

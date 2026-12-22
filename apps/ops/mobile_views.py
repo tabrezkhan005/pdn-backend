@@ -87,7 +87,9 @@ class AttendanceRecordsView(views.APIView):
                 "session_id": str(s.id),
                 "date": local_day.isoformat(),
                 "starts_at": s.starts_at,
+                "ends_at": s.ends_at,
                 "batch_name": s.batch.name,
+                "mode": s.mode,
                 "status": status,
             })
         return response.Response({"student_id": str(student.id), "month": first.strftime("%Y-%m"), "records": rows})
@@ -120,7 +122,11 @@ class TodaySessionsView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        today = timezone.localdate()
+        raw = request.query_params.get("date")
+        try:
+            today = datetime.strptime(raw, "%Y-%m-%d").date() if raw else timezone.localdate()
+        except ValueError:
+            today = timezone.localdate()
         start = timezone.make_aware(datetime.combine(today, time.min))
         sessions = (
             scope_sessions(ClassSession.objects.all(), request.user)

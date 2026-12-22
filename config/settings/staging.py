@@ -110,6 +110,7 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update(  # noqa: F405
         "demo_booking": "20/hour",
         "otp_request": "60/hour",
         "login": "60/hour",
+        "password_reset": "30/hour",
     }
 )
 OTP_REQUEST_THROTTLE_RATE = "60/hour"

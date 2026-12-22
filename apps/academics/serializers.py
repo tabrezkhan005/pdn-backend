@@ -248,6 +248,19 @@ class CourseSerializer(serializers.ModelSerializer):
         return rows
 
 
+class CertificateListItemSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    certificate_number = serializers.CharField()
+    student_id = serializers.UUIDField()
+    student_name = serializers.CharField()
+    course_id = serializers.UUIDField()
+    course_title = serializers.CharField()
+    level_name = serializers.CharField(allow_null=True)
+    status = serializers.CharField()
+    issue_date = serializers.DateField()
+    pdf_url = serializers.URLField(allow_null=True)
+
+
 class IssueCertificateSerializer(serializers.Serializer):
     student_id = serializers.UUIDField()
     course_id = serializers.UUIDField()
